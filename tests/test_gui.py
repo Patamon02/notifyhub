@@ -111,7 +111,8 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(saved["channels"]["feishu_app"]["app_id"], "cli_continuation")
         self.assertEqual(saved["bridge"]["max_message_chars"], 1800)
         self.assertTrue(saved["bridge"]["card_actions"])
-        self.assertEqual(status_payload(self.config_file)["continuation"]["selected_engines"], ["codex", "antigravity"])
+        expected_engines = ["antigravity"] if os.name == "nt" else ["codex", "antigravity"]
+        self.assertEqual(status_payload(self.config_file)["continuation"]["selected_engines"], expected_engines)
 
     def test_cannot_enable_gateway_without_a_verified_allowlist(self):
         with self.assertRaisesRegex(ValueError, "白名单"):
