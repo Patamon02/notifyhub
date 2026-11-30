@@ -9,6 +9,13 @@ from notifyhub.native_transport import NativeTransport
 
 
 class CardActionTests(unittest.TestCase):
+    def test_utf8_safe_payload_is_signed_as_sent(self):
+        signer = CardActions()
+        value = signer.sign('chat', 'answer_input', {'label': '选项\udc80'})
+        self.assertEqual(value['payload'], {'label': '选项?'})
+        self.assertTrue(signer.verify(value, 'chat'))
+        self.assertFalse(signer.verify({**value, 'payload': {'label': '选项\udc80'}}, 'chat'))
+
     def test_capability_is_chat_bound_expires_and_rejects_tampering(self):
         signer = CardActions()
         value = signer.sign('chat', 'attach', 'session-original')

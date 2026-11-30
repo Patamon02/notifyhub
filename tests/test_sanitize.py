@@ -91,7 +91,7 @@ class StdinRegressionTests(unittest.TestCase):
                  "--config", str(config_path), "preview", "dsh"],
                 input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                 capture_output=True,
-                env={**os.environ, "PYTHONPATH": str(root / "scripts")},
+                env={**os.environ, "PYTHONPATH": str(root / "scripts"), "PYTHONIOENCODING": "gbk:surrogateescape"},
                 timeout=60,
             )
         self.assertEqual(process.returncode, 0, process.stderr.decode("utf-8", "replace"))

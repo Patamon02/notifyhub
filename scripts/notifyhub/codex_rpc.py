@@ -47,7 +47,8 @@ class CodexRpc:
                 raise CodexRpcError('Codex 连接已断开，请重启桥接；提交结果不明的消息不会重跑。')
             return
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, text=True, bufsize=1, env=self.env)
+                                        stderr=subprocess.DEVNULL, encoding='utf-8', errors='replace',
+                                        bufsize=1, env=self.env)
         threading.Thread(target=self._read, daemon=True).start()
         self.call('initialize', {'clientInfo': {'name': 'notifyhub_feishu', 'title': 'notifyhub', 'version': __version__},
                                  'capabilities': {'experimentalApi': True}})

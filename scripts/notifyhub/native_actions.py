@@ -6,6 +6,8 @@ import secrets
 import threading
 import time
 
+from .sanitize import clean
+
 ACTION_LIFETIME = 900
 
 
@@ -16,13 +18,13 @@ class CardActions:
         self._answer_lock = threading.Lock()
 
     def sign(self, chat_id, kind, payload='', engine='dsh'):
-        value = {'chat': chat_id, 'kind': kind, 'payload': payload, 'engine': engine,
-                 'expires': int(time.time()) + ACTION_LIFETIME, 'nonce': secrets.token_hex(12)}
+        value = clean({'chat': chat_id, 'kind': kind, 'payload': payload, 'engine': engine,
+                       'expires': int(time.time()) + ACTION_LIFETIME, 'nonce': secrets.token_hex(12)})
         value['signature'] = self._digest(value)
         return value
 
     def _digest(self, value):
-        raw = json.dumps({k: v for k, v in value.items() if k != 'signature'}, sort_keys=True).encode("utf-8", "replace")
+        raw = json.dumps({k: v for k, v in value.items() if k != 'signature'}, sort_keys=True).encode('utf-8')
         return hmac.new(self.secret, raw, hashlib.sha256).hexdigest()
 
     def verify(self, value, chat_id):
