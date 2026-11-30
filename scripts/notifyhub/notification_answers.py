@@ -8,6 +8,8 @@ import secrets
 import tempfile
 import time
 
+from .sanitize import clean
+
 ACTION = "notification_answer"
 HEARTBEAT_INTERVAL = 20
 RECEIVER_TIMEOUT = 60
@@ -25,7 +27,7 @@ def answer_pages(text):
         low, high = start, end + 1
         while low + 1 < high:
             candidate = (low + high) // 2
-            size = len(json.dumps(text[start:candidate], ensure_ascii=False).encode("utf-8"))
+            size = len(json.dumps(text[start:candidate], ensure_ascii=False).encode("utf-8", "replace"))
             if size <= ANSWER_PAGE_BYTES:
                 low = candidate
             else:
@@ -100,7 +102,7 @@ class NotificationAnswers:
         try:
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.directory, delete=False) as stream:
                 temp = Path(stream.name)
-                json.dump(record, stream, ensure_ascii=False)
+                json.dump(clean(record), stream, ensure_ascii=False)
             os.replace(temp, self.directory / (key + ".json"))
         finally:
             if temp is not None:

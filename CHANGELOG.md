@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Read piped stdio as UTF-8. On Windows the locale codec turned Feishu replies,
+  completion notifications and hook payloads into mojibake, and undecodable
+  bytes raised `surrogates not allowed` and dropped the message.
+
 ## 0.9.5
 
 - Run the independent Feishu gateway on Windows for Antigravity desktop

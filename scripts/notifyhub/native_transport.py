@@ -17,6 +17,7 @@ from .log import get_logger
 from .native_cards import build_full_answer_card, build_native_card
 from .native_actions import CardActions
 from .notification_answers import ACTION as NOTIFICATION_ANSWER, NotificationAnswers, answer_pages
+from .sanitize import clean
 from .codex_bridge import CodexBridge
 from .antigravity_bridge import AntigravityBridge
 from .bridge import is_allowed
@@ -332,7 +333,7 @@ def cmd_native_transport(args):
     write_lock = threading.Lock()
     def emit(value):
         with write_lock:
-            stdout.write('NHBRIDGE:' + json.dumps(value, ensure_ascii=False) + '\n')
+            stdout.write('NHBRIDGE:' + json.dumps(clean(value), ensure_ascii=False) + '\n')
             stdout.flush()
     transport = NativeTransport(config, logger, emit)
     emit({'type': 'ready'})

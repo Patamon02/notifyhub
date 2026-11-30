@@ -10,6 +10,7 @@ import urllib.request
 from ..notification_answers import NotificationAnswers
 from ..render import build_card, render_text
 from ..runtime import launcher_path
+from ..sanitize import clean
 from ..state import state_lock
 
 TOKEN_PATH = "/open-apis/auth/v3/tenant_access_token/internal"
@@ -53,7 +54,7 @@ def build_message_payload(notification, config):
 
 
 def _post_json(url, payload, headers, timeout):
-    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    body = json.dumps(clean(payload), ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
         url,
         data=body,

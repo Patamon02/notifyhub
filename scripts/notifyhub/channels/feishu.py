@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 
 from ..render import build_card, render_text
+from ..sanitize import clean
 
 
 class FeishuError(RuntimeError):
@@ -42,7 +43,7 @@ def send(notification, config, logger=None):
     if not url:
         raise FeishuError("feishu.webhook_url is not configured")
 
-    body = json.dumps(build_payload(notification, config), ensure_ascii=False).encode("utf-8")
+    body = json.dumps(clean(build_payload(notification, config)), ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
         url,
         data=body,

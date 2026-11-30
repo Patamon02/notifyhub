@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .config import resolve_path
 from .events import Notification
+from .sanitize import clean
 
 # Feishu error codes that will never succeed on retry: bad credentials,
 # missing permission, invalid receiver, revoked/blocked bot. Replaying these
@@ -84,7 +85,7 @@ class Outbox:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp = self.path.with_name(self.path.name + ".tmp")
             temp.write_text(
-                json.dumps({"entries": self._entries}, ensure_ascii=False, indent=2),
+                json.dumps(clean({"entries": self._entries}), ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
             os.replace(temp, self.path)

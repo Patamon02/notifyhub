@@ -46,7 +46,7 @@ def parse_hook(payload, settings, source, default_title, model_fallback=""):
     model = str(payload.get("model") or data.get("model") or model_fallback or "")
     status_text, color = EVENT_STATUS.get(event, (f"✅ {event}", "green"))
     turn_id = str(payload.get("turn_id") or data.get("turn_id") or "")
-    digest = sha1((last_message or recent_prompt or session_id).encode("utf-8")).hexdigest()[:12]
+    digest = sha1((last_message or recent_prompt or session_id).encode("utf-8", "replace")).hexdigest()[:12]
 
     return Notification(
         source=source,

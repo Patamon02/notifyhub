@@ -22,7 +22,7 @@ class CardActions:
         return value
 
     def _digest(self, value):
-        raw = json.dumps({k: v for k, v in value.items() if k != 'signature'}, sort_keys=True).encode()
+        raw = json.dumps({k: v for k, v in value.items() if k != 'signature'}, sort_keys=True).encode("utf-8", "replace")
         return hmac.new(self.secret, raw, hashlib.sha256).hexdigest()
 
     def verify(self, value, chat_id):

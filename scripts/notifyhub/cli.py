@@ -13,6 +13,7 @@ from .config import config_path, deep_merge, ensure_config, load_config
 from .events import Notification
 from .log import get_logger
 from .render import render_text
+from .sanitize import ensure_utf8_stdio
 from . import bridge_cli
 from .outbox import outbox_for
 from .router import dispatch, replay_outbox
@@ -567,6 +568,7 @@ def build_parser():
 
 
 def main(argv=None):
+    ensure_utf8_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
