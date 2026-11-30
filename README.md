@@ -95,6 +95,12 @@ DeepSeek Harness 可通过 Skill 或 DSH Market 接入。在 Skill 的 GUI 选�
 
 网关统一收发飞书消息。使用时保持所选 Agent 的桌面 App 运行，权限审批仍在原 App 中处理。已有 DeepSeek Harness 托管安装可使用对应的 GUI 设置，也可切换到独立网关。 [迁移步骤](integrations/dsh-native-bridge/README.md#migrate-gateway)
 
+#### Windows 上续聊 Antigravity
+
+在 Windows 本机用装有 `lark-oapi>=1.8,<2` 的 Python 启动 NotifyHub GUI。进入 **飞书续聊**，勾选 **Antigravity**、填写白名单并保存。点击 **配置 Antigravity 适配器**，再重新打开 Antigravity。把 GUI 显示的启动命令复制到 PowerShell，并保持该窗口打开。完成一次桌面对话后，在飞书私聊发 **Antigravity会话** 选择原会话。
+
+Windows 网关首版支持 Antigravity。文字问答也可在同一台 Windows 电脑配置，MCP 的 Python 路径使用虚拟环境中的 `Scripts/python.exe`。 [文字问答配置](integrations/dsh-native-bridge/README.md#text-questions)
+
 ### 配置卡片按钮
 
 续聊卡片默认显示操作按钮。在飞书后台的 **事件与回调 → 回调配置**选择 **使用长连接接收回调**，添加 **卡片回传交互** `card.action.trigger`，按后台提示发布。回到 GUI 的 **飞书续聊**确认 **在续聊卡片中显示操作按钮**已勾选。更改开关后保存并重载网关。由 DeepSeek Harness 托管时，保存后重启桌面 App。

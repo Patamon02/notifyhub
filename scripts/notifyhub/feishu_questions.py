@@ -1,7 +1,9 @@
 """Text questions waiting for a human reply in a bound Feishu private chat."""
 import asyncio
 from dataclasses import dataclass, field
+import hmac
 import json
+import os
 from pathlib import Path
 import secrets
 import select
@@ -12,6 +14,7 @@ import threading
 import time
 
 from .bridge import is_allowed
+from .installer import _write
 
 WAIT_SECONDS = 300
 MAX_QUESTIONS = 256
@@ -21,7 +24,32 @@ ENGINE_NAMES = {'codex': 'Codex', 'antigravity': 'Antigravity'}
 
 def question_socket(path):
     path = Path(path)
+    if os.name == 'nt':
+        return path.with_name(f'{path.stem}-questions.json')
     return path.with_name(f'{path.stem}-questions.sock')
+
+
+async def _connect_question_endpoint(path):
+    if Path(path).suffix != '.json':
+        return await asyncio.open_unix_connection(str(path))
+    endpoint = json.loads(Path(path).read_text(encoding='utf-8'))
+    if not isinstance(endpoint, dict):
+        raise ValueError('Invalid local question endpoint')
+    port, key = endpoint.get('port'), endpoint.get('key')
+    if not isinstance(port, int) or not 0 < port < 65536 or not isinstance(key, str):
+        raise ValueError('Invalid local question endpoint')
+    reader, writer = await asyncio.wait_for(asyncio.open_connection('127.0.0.1', port), 5)
+    try:
+        nonce = secrets.token_hex(16).encode()
+        writer.write(nonce + b'\n')
+        await writer.drain()
+        proof = (await asyncio.wait_for(reader.readline(), 5)).strip()
+        if not hmac.compare_digest(proof, hmac.digest(key.encode(), nonce, 'sha256').hex().encode()):
+            raise ValueError('Local question endpoint failed authentication')
+        return reader, writer
+    except BaseException:
+        writer.close()
+        raise
 
 
 @dataclass
@@ -135,11 +163,17 @@ class FeishuQuestions:
 
     def open(self):
         relay = self
+        key = secrets.token_hex(32) if self.path.suffix == '.json' else None
 
         class Handler(socketserver.StreamRequestHandler):
             def handle(self):
                 self.connection.settimeout(5)
                 try:
+                    if key is not None:
+                        nonce = self.rfile.readline(34).rstrip(b'\n')
+                        if len(nonce) != 32:
+                            return
+                        self.wfile.write(hmac.digest(key.encode(), nonce, 'sha256').hex().encode() + b'\n')
                     raw = self.rfile.readline(16000)
                     incoming = json.loads(raw)
                     result = relay.ask(incoming, lambda: bool(select.select([self.connection], [], [], 0)[0]))
@@ -147,11 +181,17 @@ class FeishuQuestions:
                 except (OSError, ValueError):
                     return
 
-        self.path.unlink(missing_ok=True)
-        server = socketserver.ThreadingUnixStreamServer(str(self.path), Handler)
+        if key is None:
+            self.path.unlink(missing_ok=True)
+            server = socketserver.ThreadingUnixStreamServer(str(self.path), Handler)
+        else:
+            server = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
         server.daemon_threads = True
         try:
-            self.path.chmod(0o600)
+            if key is None:
+                self.path.chmod(0o600)
+            else:
+                _write(self.path, {'port': server.server_address[1], 'key': key})
         except OSError:
             server.server_close()
             self.path.unlink(missing_ok=True)
@@ -180,7 +220,7 @@ def run_mcp(path, engine):
         """
         writer = None
         try:
-            reader, writer = await asyncio.open_unix_connection(str(path))
+            reader, writer = await _connect_question_endpoint(path)
             request = {'ticket': ticket, 'engine': engine, 'question': question, 'options': options}
             writer.write(json.dumps(request, ensure_ascii=False).encode() + b'\n')
             await writer.drain()

@@ -1,4 +1,5 @@
 """Install the Antigravity Stop hook and opt-in desktop sidecar."""
+import os
 import sys
 from pathlib import Path
 
@@ -52,7 +53,8 @@ def configure_sidecar(config_file, target):
     installer._write(sidecar, {
         "display_name": "NotifyHub Feishu Continuation",
         "command": sys.executable,
-        "args": [str(launcher_path()), "--config", str(target), "antigravity-sidecar"],
+        "args": [*(["-X", "utf8"] if os.name == "nt" else []),
+                 str(launcher_path()), "--config", str(target), "antigravity-sidecar"],
         "restart_policy": "on-failure",
     })
     raw = installer._read_antigravity(config_file)

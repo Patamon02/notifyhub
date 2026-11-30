@@ -280,6 +280,9 @@ async function loadStatus() {
 
 function renderGateway() {
   const mode = state.status.continuation;
+  for (const choice of all("[data-bridge-agent]")) {
+    choice.hidden = mode.windows_antigravity_only && choice.dataset.bridgeAgent !== "antigravity";
+  }
   if (!state.bridgeDirty) {
     const values = {
       enabled: mode.enabled, allow_open_ids: mode.allow_open_ids.join(", "),
@@ -297,8 +300,8 @@ function renderGateway() {
   $("gatewayStart").textContent = mode.gateway_running ? "重载网关" : "启动网关";
   $("gatewayStop").hidden = !mode.gateway_running;
   $("gatewayStop").disabled = state.gatewayBusy;
-  $("dshAdapter").hidden = !mode.gateway_supported || !mode.gateway_configured || !mode.selected_engines.includes("dsh");
-  $("agyAdapter").hidden = !mode.gateway_supported || !mode.gateway_configured || !mode.selected_engines.includes("antigravity");
+  $("dshAdapter").hidden = mode.windows_antigravity_only || !mode.gateway_configured || !mode.selected_engines.includes("dsh");
+  $("agyAdapter").hidden = !mode.gateway_configured || !mode.selected_engines.includes("antigravity");
   $("dshAdapter").disabled = state.bridgeDirty;
   $("agyAdapter").disabled = state.bridgeDirty;
   $("agyAdapter").textContent = mode.antigravity_prepared ? "更新 Antigravity 适配器" : "配置 Antigravity 适配器";
@@ -307,8 +310,11 @@ function renderGateway() {
     mode.gateway_running ? "网关运行中" : mode.configured ? "网关已配置" : "独立网关";
   badge($("bridgeStatus"), label, mode.gateway_running ? "on" : "");
   const launchHint = mode.service_supported ? "保存后启动或重载网关，使白名单与按钮设置生效。"
-    : mode.gateway_supported ? "使用终端中的 gateway 命令启动独立网关。" : "独立续聊网关运行在 macOS 和 Linux。";
+    : mode.windows_antigravity_only ? "Windows Antigravity：在 PowerShell 运行下方命令，并保持窗口打开。"
+    : "使用终端中的 gateway 命令启动独立网关。";
   $("gatewayNote").textContent = state.gatewayNote || launchHint;
+  $("gatewayCommand").hidden = !mode.gateway_command || !mode.enabled || mode.legacy;
+  $("gatewayCommand").textContent = mode.gateway_command || "";
 }
 
 async function saveBridge() {

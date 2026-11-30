@@ -29,6 +29,7 @@ def hook_command(config_path, source="codex"):
     return format_command(
         [
             sys.executable,
+            *(["-X", "utf8"] if source == "antigravity" and os.name == "nt" else []),
             str(launcher_path()),
             "--config",
             str(config_path),

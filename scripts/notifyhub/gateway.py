@@ -12,6 +12,8 @@ from .config import load_config
 from .feishu_questions import FeishuQuestions, question_socket
 from .log import get_logger
 
+WINDOWS = os.name == 'nt'
+
 
 def socket_path(config):
     return Path(config.get('bridge', {}).get('gateway_socket') or '~/.local/state/notifyhub/gateway.sock').expanduser()
@@ -66,8 +68,10 @@ def run_gateway(config_file):
     settings = config.get('bridge', {})
     if not settings.get('enabled') or not settings.get('allow_open_ids'):
         raise SystemExit('网关需要启用 bridge 并设置 open_id 白名单。')
-    if os.name == 'nt':
-        raise SystemExit('独立网关的本地连接目前支持 macOS/Linux。')
+    if WINDOWS:
+        if not settings.get('antigravity_enabled'):
+            raise SystemExit('Windows 网关需要启用 Antigravity 续聊。')
+        settings.update(dsh_enabled=False, codex_enabled=False)
     instance_lock = _acquire_instance_lock(settings)
     connection = DshConnection()
     path = socket_path(config)
@@ -86,7 +90,8 @@ def run_gateway(config_file):
                 questions = None
         transport = NativeTransport(config, logger, connection.emit, questions=questions)
         connection.transport = transport
-        threading.Thread(target=connection.serve, args=(path,), daemon=True).start()
+        if not WINDOWS:
+            threading.Thread(target=connection.serve, args=(path,), daemon=True).start()
         transport.worker.start()
         transport.listener.start()
         print('NotifyHub gateway started', flush=True)
@@ -107,7 +112,8 @@ def run_gateway(config_file):
             question_server.shutdown()
             question_server.server_close()
             questions.path.unlink(missing_ok=True)
-        path.unlink(missing_ok=True)
+        if not WINDOWS:
+            path.unlink(missing_ok=True)
         instance_lock.close()
 
 

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -9,8 +10,51 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
-from notifyhub.feishu_questions import FeishuQuestions
+from notifyhub.feishu_questions import FeishuQuestions, _connect_question_endpoint
 from notifyhub.native_transport import NativeTransport
+
+
+class LoopbackQuestionTests(unittest.TestCase):
+    def test_authenticated_loopback_delivers_answer_to_original_call(self):
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(self._check_loopback())
+        finally:
+            loop.run_until_complete(loop.shutdown_default_executor())
+            loop.close()
+
+    async def _check_loopback(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / 'questions.json'
+            relay = FeishuQuestions(path, {'bridge': {'allow_open_ids': ['owner']}})
+            frame = dict(chat_id='chat', message_id='original', sender_id='owner', chat_type='p2p', ask_in_feishu=True)
+            ticket = relay.prepare(frame, 'antigravity', '原会话', '请提问').split('`')[1]
+            with relay.open() as server:
+                def send(question):
+                    self.assertIn('B. 完整', question['text'])
+                    self.assertEqual(relay.respond('chat', 'owner', choice='B'), '已将 B 交给原会话。')
+                    return True
+
+                relay.send = send
+                try:
+                    self.assertEqual(server.server_address[0], '127.0.0.1')
+                    request = dict(ticket=ticket, engine='antigravity', question='怎么运行？', options=['简短', '完整'])
+                    reader, writer = await _connect_question_endpoint(path)
+                    try:
+                        writer.write(json.dumps(request).encode() + b'\n')
+                        await writer.drain()
+                        result = json.loads(await asyncio.wait_for(reader.readline(), 3))
+                        self.assertEqual(result, {'status': 'answered', 'choice': 'B', 'answer': '完整'})
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+                    endpoint = json.loads(path.read_text())
+                    endpoint['key'] = 'wrong key'
+                    path.write_text(json.dumps(endpoint))
+                    with self.assertRaisesRegex(ValueError, 'authentication'):
+                        await _connect_question_endpoint(path)
+                finally:
+                    await asyncio.to_thread(server.shutdown)
 
 
 @unittest.skipIf(os.name == 'nt', 'The independent gateway uses Unix sockets')

@@ -1,7 +1,7 @@
 {
   "name": "dsh-notifyhub",
   "private": true,
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "Feishu completion notifications and desktop session continuation for DeepSeek Harness and Codex.",
   "author": "oldtommmy",
   "contributors": ["OpenAI Codex", "Google Antigravity"],

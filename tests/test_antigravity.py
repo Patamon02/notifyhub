@@ -11,6 +11,26 @@ from notifyhub.adapters.antigravity import parse
 
 
 class AntigravityTests(unittest.TestCase):
+    def test_managed_sidecar_submits_unicode_and_stops_when_parent_exits(self):
+        from notifyhub import config
+
+        with TemporaryDirectory() as temp, \
+                patch.object(antigravity_bridge, 'ledger_path', return_value=Path(temp) / 'state.json'), \
+                patch.object(antigravity_bridge, '_transcript_path', return_value=Path(temp) / 'transcript.jsonl'), \
+                patch.object(config, 'load_config', return_value={'bridge': {'enabled': True, 'antigravity_enabled': True}}), \
+                patch.object(antigravity_bridge.time, 'sleep'), \
+                patch.object(antigravity_bridge.subprocess, 'run', return_value=SimpleNamespace(
+                    stdout='{"response":"收到"}', returncode=0,
+                )) as run:
+            with antigravity_bridge.ledger() as data:
+                data['requests']['phone'] = {'id': 'phone', 'session': 'original', 'state': 'queued', 'prompt': '你好'}
+            parent_events = iter([True, False])
+            self.assertEqual(antigravity_bridge._serve_sidecar('gateway.json', 'agentapi.exe', lambda: next(parent_events)), 0)
+            self.assertEqual(run.call_args.args[0][-2:], ['original', '你好'])
+            self.assertEqual(run.call_args.kwargs['encoding'], 'utf-8')
+            with antigravity_bridge.ledger() as data:
+                self.assertEqual(data['requests']['phone']['state'], 'submitted')
+
     def test_continuation_tracks_stop_with_completion_notifications_disabled(self):
         args = SimpleNamespace(source="antigravity", config=None, verbose=False, dry_run=False)
         config = {"antigravity": {"enabled": False, "track_sessions": True}}

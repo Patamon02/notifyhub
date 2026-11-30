@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.9.5
+
+- Run the independent Feishu gateway on Windows for Antigravity desktop
+  continuation, including text questions through a loopback-only endpoint.
+
 ## 0.9.4
 
 - Add Feishu text questions for Codex and Antigravity. Reply with a letter to

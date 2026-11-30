@@ -14,6 +14,36 @@ from notifyhub import gateway
 
 
 class GatewayTests(unittest.TestCase):
+    def test_instance_lock_rejects_second_gateway_and_releases_on_close(self):
+        with tempfile.TemporaryDirectory() as temp:
+            settings = {'sessions_path': str(Path(temp) / 'bridge_sessions.json')}
+            with gateway._acquire_instance_lock(settings):
+                with self.assertRaisesRegex(SystemExit, '已经有一个 bridge'):
+                    gateway._acquire_instance_lock(settings)
+            with gateway._acquire_instance_lock(settings):
+                pass
+
+    def test_windows_starts_antigravity_without_unix_dsh_adapter(self):
+        transport = MagicMock()
+        settings = {'enabled': True, 'allow_open_ids': ['owner'], 'antigravity_enabled': True,
+                    'dsh_enabled': True, 'codex_enabled': True}
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.object(gateway, 'WINDOWS', True), \
+                patch.object(gateway, 'load_config', return_value={'bridge': settings}), \
+                patch.object(gateway, '_acquire_instance_lock'), \
+                patch.object(gateway, 'socket_path', return_value=Path(temp) / 'gateway.sock'), \
+                patch.object(gateway, 'FeishuQuestions') as questions, \
+                patch.object(gateway.threading, 'Thread') as thread, \
+                patch.object(gateway.time, 'sleep'), \
+                patch('notifyhub.native_transport.NativeTransport', return_value=transport):
+            transport.listener._thread.is_alive.return_value = False
+            self.assertEqual(gateway.run_gateway('unused'), 1)
+            thread.assert_not_called()
+            questions.return_value.open.assert_called_once()
+            transport.listener.start.assert_called_once()
+            self.assertFalse(settings['codex_enabled'])
+            self.assertFalse(settings['dsh_enabled'])
+
     @unittest.skipIf(os.name == 'nt', 'Gateway service runs on Unix')
     def test_stale_feishu_connection_exits_for_service_restart(self):
         transport = MagicMock()

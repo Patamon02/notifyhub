@@ -608,28 +608,29 @@ def _acquire_instance_lock(settings):
     lock_path = resolve_path(str(sessions_path)).with_suffix(".lock")
     try:
         lock_path.parent.mkdir(parents=True, exist_ok=True)
-        handle = open(lock_path, "a+")
+        handle = open(lock_path, "a+b")
     except OSError as error:
         raise SystemExit(f"无法创建实例锁 {lock_path}: {error}")
 
     try:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return handle
         import fcntl
-    except ImportError:  # Windows: no flock, skip the guard
-        return handle
-
-    try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         handle.close()
         raise SystemExit(
             f"已经有一个 bridge 在运行了（锁文件 {lock_path}）。\n"
             "飞书会把每条消息只投递给其中一个连接，多开会互相抢消息。\n"
-            "先停掉旧的：pkill -f 'notifyhub.py.*bridge start'"
+            "请先停止已运行的网关或旧版 bridge。"
         )
     try:
         handle.seek(0)
         handle.truncate()
-        handle.write(str(os.getpid()))
+        handle.write(str(os.getpid()).encode())
         handle.flush()
     except OSError:
         pass

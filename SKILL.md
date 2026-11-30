@@ -2,7 +2,7 @@
 name: notifyhub
 description: Install and use NotifyHub for agent completion notifications, Feishu desktop continuation, and the local settings GUI. Use for notifyhub、管理界面、飞书机器人配置、完成通知、通知 hook、发件箱、版本更新、剩余额度、飞书续聊、会话卡片和按钮切换.
 metadata:
-  version: "0.9.4"
+  version: "0.9.5"
 ---
 
 # NotifyHub
@@ -47,6 +47,8 @@ Private completion cards from a Feishu app can show **显示完整回答** when 
 2. Add **接收消息** `im.message.receive_v1` in **事件配置**, using the long connection. Permission import and event subscription are separate settings. Follow the console prompts for publishing. [Message event setup](references/feishu-setup.md#message-events)
 3. Continuation buttons are on by default. Add **卡片回传交互** `card.action.trigger` in **回调配置**, also using the long connection. Check **在续聊卡片中显示操作按钮** in the GUI. If you change the switch, save and reload the gateway or restart the dsh host. Verify with a **new** Feishu **帮助** or **会话** card. [Callback setup and screenshots](references/feishu-setup.md#card-callbacks)
 4. Bind a session and send one small test prompt to the original desktop chat. Confirm the expected one result in Feishu and the corresponding turn in the desktop. Existing permissions, approvals, model and workspace are owned by the original chat.
+
+On Windows, select Antigravity, configure its desktop adapter and run the PowerShell command shown in the GUI on the same Windows machine. Keep that terminal and Antigravity open. Use the virtual environment's `Scripts/python.exe` path when configuring the optional MCP tool. [Windows setup](README.md#windows-上续聊-antigravity)
 
 Buttons work on continuation menu, session and result cards. The user can always select a recently listed session by sending its row number or `/attach 2`. Requests with uncertain submission or delivery outcomes require checking the existing ledger and original chat before acting.
 

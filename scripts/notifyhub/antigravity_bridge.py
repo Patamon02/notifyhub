@@ -4,7 +4,9 @@ import os
 from pathlib import Path
 import hashlib
 import queue
+import shutil
 import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -144,13 +146,43 @@ def record_stop(payload, notification):
     return False
 
 
+@contextmanager
+def _sidecar_parent():
+    if os.name != 'nt':
+        yield lambda: os.getppid() != 1
+        return
+    # Windows keeps the original parent PID even after the parent exits.
+    # Keep a handle to the original process rather than polling a reused PID.
+    import ctypes
+    from ctypes import wintypes
+    api = ctypes.WinDLL('kernel32', use_last_error=True)
+    api.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    api.OpenProcess.restype = wintypes.HANDLE
+    api.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    api.WaitForSingleObject.restype = wintypes.DWORD
+    api.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = api.OpenProcess(0x00100000, False, os.getppid())  # SYNCHRONIZE
+    try:
+        yield lambda: bool(handle and api.WaitForSingleObject(handle, 0) == 258)
+    finally:
+        if handle:
+            api.CloseHandle(handle)
+
+
 def run_sidecar(config_file):
+    agentapi = shutil.which('agentapi.exe') if os.name == 'nt' else 'agentapi'
+    if not agentapi:
+        print('Antigravity 托管 Sidecar 未找到 agentapi.exe。', file=sys.stderr)
+        return 1
+    with _sidecar_parent() as parent_running:
+        return _serve_sidecar(config_file, agentapi, parent_running)
+
+
+def _serve_sidecar(config_file, agentapi, parent_running):
     from .config import load_config
-    while True:
+    while parent_running():
         # The app owns this process and its injected connection credentials.
         # An orphan from an old app instance must never claim new requests.
-        if os.getppid() == 1:
-            return 0
         cfg = load_config(config_file).get("bridge", {})
         if not cfg.get("enabled") or not cfg.get("antigravity_enabled"):
             time.sleep(2)
@@ -167,8 +199,8 @@ def run_sidecar(config_file):
                 queued["baseline_step"] = max((row.get("step_index", -1) for row in rows if isinstance(row, dict)), default=-1)
         if queued:
             try:
-                result = subprocess.run(["agentapi", "send-message", "--title=飞书消息", queued["session"], prompt],
-                                        text=True, capture_output=True, timeout=SUBMISSION_TIMEOUT)
+                result = subprocess.run([agentapi, "send-message", "--title=飞书消息", queued["session"], prompt],
+                                        encoding='utf-8', capture_output=True, timeout=SUBMISSION_TIMEOUT)
                 values = json.loads(result.stdout)
                 status = "submitted" if result.returncode == 0 and values.get("response") else "unknown"
                 error_type = 'agentapi_error' if values.get('error') else ''
@@ -182,6 +214,7 @@ def run_sidecar(config_file):
                     persisted['submission_error'] = error_type
                     persisted['submitted_by_pid'] = os.getpid()
         time.sleep(2)
+    return 0
 
 
 class AntigravityBridge:

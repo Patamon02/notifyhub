@@ -24,7 +24,7 @@ For Web completion notifications, replace `desktop` with `web` in both commands.
 To update, add the new release's version-specific tarball URL in the same profile, then restart that host. Copy the asset link from [GitHub Releases](https://github.com/oldtommmy/notifyhub/releases). For example:
 
 ```bash
-dsh plugin --profile desktop add https://github.com/oldtommmy/notifyhub/releases/download/v0.9.4/dsh-notifyhub.tgz
+dsh plugin --profile desktop add https://github.com/oldtommmy/notifyhub/releases/download/v0.9.5/dsh-notifyhub.tgz
 ```
 
 <a id="missing-cli"></a>
