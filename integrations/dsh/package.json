@@ -4,7 +4,7 @@
   "version": "0.9.5",
   "description": "Feishu completion notifications and desktop session continuation for DeepSeek Harness and Codex.",
   "author": "oldtommmy",
-  "contributors": ["OpenAI Codex", "Google Antigravity"],
+  "contributors": ["OpenAI Codex", "Google Antigravity", "Patamon02"],
   "license": "MIT",
   "repository": {
     "type": "git",

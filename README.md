@@ -160,4 +160,4 @@ python3 scripts/build_dsh_plugin.py
 
 发行版包含 Skill 压缩包、SHA-256 校验文件和 `dsh-notifyhub.tgz`。DSH 插件打包需要 Node.js 和 npm。DSH Market 的现有条目从最新 GitHub Release 获取插件。 [变更记录](CHANGELOG.md) · [品牌素材来源](assets/agents/README.md)
 
-作者 **oldtommmy**　·　协作者 **OpenAI Codex、Google Antigravity**　·　[MIT](LICENSE)
+作者 **oldtommmy**　·　贡献者 **OpenAI Codex、Google Antigravity、[Patamon02](https://github.com/Patamon02)**　·　[MIT](LICENSE)
