@@ -232,12 +232,15 @@ def run_gateway(config_file):
         instance_lock.close()
 
 
-def run_dsh_client(config):
+def run_dsh_client(config, config_file=None):
     """Adapt the existing dsh controller's stdio to the independent gateway."""
     print('NHBRIDGE:' + json.dumps({'type': 'ready'}), flush=True)
     line = sys.stdin.readline()
     if not line or json.loads(line).get('type') != 'ready':
         return 1
+    if WINDOWS and config_file:
+        from .gateway_install import ensure_gateway_running
+        ensure_gateway_running(config_file)
     connection = DshConnection()
 
     def forward_host():

@@ -75,7 +75,7 @@ def status_payload(config_file):
     agents["dsh"] = {"installed": dsh["profile_installed"], "profiles": dsh["profiles"],
                      "cli_found": dsh["dsh_found"], "desktop_app": dsh["desktop_app"]}
     sidecar = installer.target_path("antigravity").parent / "sidecars/notifyhub/sidecar.json"
-    gateway = service.status(gateway_install.LABEL)
+    gateway = gateway_install.gateway_status()
 
     return {
         "ok": True,
@@ -112,7 +112,8 @@ def status_payload(config_file):
         "continuation": {
             **native, "legacy": native["configured"] and not native["independent_gateway"],
             "gateway_configured": gateway_install.gateway_path(config_file).exists(),
-            "gateway_running": bool(gateway["pid"]), "service_supported": service._is_macos(),
+            "gateway_running": bool(gateway["pid"]), "service_supported": gateway_install.service_supported(),
+            "windows_background_gateway": os.name == "nt",
             "gateway_command": (
                 "& " + " ".join("'" + str(part).replace("'", "''") + "'" for part in (
                     sys.executable, "-X", "utf8", launcher_path(), "--config", gateway_install.gateway_path(config_file), "gateway"

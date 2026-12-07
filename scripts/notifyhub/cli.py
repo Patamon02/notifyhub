@@ -516,6 +516,10 @@ def build_parser():
     from .gateway import run_dsh_client, run_gateway, socket_path
     gateway.set_defaults(func=lambda args: run_gateway(_config_target(args)))
 
+    from . import gateway_install as gateway_service
+    gateway_daemon = subparsers.add_parser("gateway-daemon", help="后台守护独立飞书网关")
+    gateway_daemon.set_defaults(func=lambda args: gateway_service.run_gateway_daemon(_config_target(args)))
+
     from .feishu_questions import question_socket, run_mcp
     question_tool = subparsers.add_parser('mcp-questions', help='供桌面 Agent 使用的飞书文字问答工具')
     question_tool.add_argument('engine', choices=('codex', 'antigravity'))
@@ -530,7 +534,7 @@ def build_parser():
     native = bridge_sub.add_parser("native-transport", help="dsh 原生续聊插件的飞书 I/O 子进程")
     native.set_defaults(func=cmd_native_transport)
     dsh_adapter = bridge_sub.add_parser("dsh-adapter", help="连接 dsh 原会话和独立网关")
-    dsh_adapter.set_defaults(func=lambda args: run_dsh_client(load_config(_config_target(args))))
+    dsh_adapter.set_defaults(func=lambda args: run_dsh_client(load_config(_config_target(args)), config_file=_config_target(args)))
     bridge_status = bridge_sub.add_parser("status", help="查看当前远程会话")
     bridge_status.set_defaults(func=bridge_cli.cmd_bridge_status)
     bridge_check = bridge_sub.add_parser("check", help="启动前自检")

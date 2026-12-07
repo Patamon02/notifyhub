@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from notifyhub.gateway import DshConnection
-from notifyhub import gateway
+from notifyhub import gateway, gateway_install
 
 
 class GatewayTests(unittest.TestCase):
@@ -155,3 +155,53 @@ class GatewayTests(unittest.TestCase):
                         break
                     time.sleep(.01)
                 self.assertEqual(replies[0]['message_id'], 'same-request')
+
+    def test_ensure_gateway_running_spawns_once_when_not_running_on_windows(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cfg = Path(temp) / 'gateway.json'
+            cfg.write_text(json.dumps({
+                'channels': {'feishu_app': {'app_id': 'cli_x', 'app_secret': 'sec'}},
+                'bridge': {'enabled': True, 'allow_open_ids': ['ou_owner']},
+            }), encoding='utf-8')
+            with patch.object(gateway_install.os, 'name', 'nt'), \
+                    patch.object(gateway_install.importlib.util, 'find_spec', return_value=object()), \
+                    patch.object(gateway_install, 'gateway_status', return_value={'loaded': False, 'pid': None}), \
+                    patch.object(gateway_install, '_bridge_lock_held', return_value=False), \
+                    patch.object(gateway_install, '_spawn_windows_daemon') as spawn:
+                self.assertTrue(gateway_install.ensure_gateway_running(cfg))
+                spawn.assert_called_once_with(cfg.resolve())
+
+            with patch.object(gateway_install.os, 'name', 'nt'), \
+                    patch.object(gateway_install.importlib.util, 'find_spec', return_value=object()), \
+                    patch.object(gateway_install, 'gateway_status', return_value={'loaded': True, 'pid': '123'}), \
+                    patch.object(gateway_install, '_spawn_windows_daemon') as spawn:
+                self.assertFalse(gateway_install.ensure_gateway_running(cfg))
+                spawn.assert_not_called()
+
+    def test_windows_background_gateway_daemon_starts_and_stops_cleanly(self):
+        if os.name != 'nt':
+            self.skipTest('Windows background supervisor test')
+        with tempfile.TemporaryDirectory() as temp:
+            state_dir = Path(temp) / 'state'
+            cfg = Path(temp) / 'gateway.json'
+            cfg.write_text(json.dumps({
+                'channels': {'feishu_app': {'app_id': 'cli_x', 'app_secret': 'sec'}},
+                'bridge': {'enabled': True, 'allow_open_ids': ['ou_owner'],
+                           'gateway_socket': str(state_dir / 'gateway.sock')},
+            }), encoding='utf-8')
+            child = MagicMock()
+            child.pid = 424242
+            polls = iter([None, None])
+            child.poll.side_effect = lambda: next(polls, None)
+            stop_path = state_dir / 'gateway-supervisor.stop'
+
+            def trigger_stop(_seconds):
+                stop_path.write_text('stop\n', encoding='utf-8')
+
+            with patch.object(gateway_install, '_state_dir', return_value=state_dir), \
+                    patch.object(gateway_install.subprocess, 'Popen', return_value=child), \
+                    patch.object(gateway_install.time, 'sleep', side_effect=trigger_stop):
+                self.assertEqual(gateway_install.run_gateway_daemon(cfg), 0)
+            child.terminate.assert_called_once()
+            self.assertFalse((state_dir / 'gateway-supervisor.json').exists())
+            self.assertFalse(stop_path.exists())

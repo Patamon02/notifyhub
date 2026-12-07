@@ -97,7 +97,7 @@ DeepSeek Harness 可通过 Skill 或 DSH Market 接入。在 Skill 的 GUI 选�
 
 #### Windows 上使用独立网关
 
-在 Windows 本机用装有 `lark-oapi>=1.8,<2` 的 Python 启动 NotifyHub GUI。进入 **飞书续聊**，勾选需要使用的 Agent（**DeepSeek Harness**、**Codex**、**Antigravity** 可同时开启）、填写白名单并保存。在 **凭据与适配器** 中按需点击 **配置 dsh 适配器** 或 **配置 Antigravity 适配器**，再重启对应的桌面 App。把 GUI 显示的启动命令复制到 PowerShell，并保持该窗口打开。
+在 Windows 本机用装有 `lark-oapi>=1.8,<2` 的 Python 启动 NotifyHub GUI。进入 **飞书续聊**，勾选需要使用的 Agent（**DeepSeek Harness**、**Codex**、**Antigravity** 可同时开启）、填写白名单并保存。在 **凭据与适配器** 中按需点击 **配置 dsh 适配器** 或 **配置 Antigravity 适配器**，再重启对应的桌面 App。点击 GUI 的 **启动网关** 即可在后台无窗口静默运行（不需要一直开着 PowerShell，也不写入系统开机自启）；重启电脑后打开已接入的 Antigravity 或 DeepSeek Harness 桌面端时，也会自动按需拉起独立网关。
 
 在飞书私聊发送 **DSH会话**、**Codex会话** 或 **Antigravity会话** 即可在同一个机器人内切换续聊。文字问答也可在同一台 Windows 电脑配置，MCP 的 Python 路径使用虚拟环境中的 `Scripts/python.exe`。 [文字问答配置](integrations/dsh-native-bridge/README.md#text-questions)
 

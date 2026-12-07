@@ -309,11 +309,11 @@ function renderGateway() {
   const label = mode.legacy ? (mode.enabled ? "由 dsh 托管" : "dsh 托管 · 未启用") :
     mode.gateway_running ? "网关运行中" : mode.configured ? "网关已配置" : "独立网关";
   badge($("bridgeStatus"), label, mode.gateway_running ? "on" : "");
-  const launchHint = mode.service_supported ? "保存后启动或重载网关，使白名单与按钮设置生效。"
-    : mode.gateway_command ? "Windows 独立网关：在 PowerShell 运行下方命令，并保持窗口打开。"
+  const launchHint = mode.windows_background_gateway ? "保存后可点击启动或重载网关在后台静默运行；打开 Antigravity 或 dsh 时也会自动按需拉起。"
+    : mode.service_supported ? "保存后启动或重载网关，使白名单与按钮设置生效。"
     : "使用终端中的 gateway 命令启动独立网关。";
   $("gatewayNote").textContent = state.gatewayNote || launchHint;
-  $("gatewayCommand").hidden = !mode.gateway_command || !mode.enabled || mode.legacy;
+  $("gatewayCommand").hidden = mode.service_supported || !mode.gateway_command || !mode.enabled || mode.legacy;
   $("gatewayCommand").textContent = mode.gateway_command || "";
 }
 

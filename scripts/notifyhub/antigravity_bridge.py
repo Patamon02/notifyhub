@@ -14,7 +14,7 @@ from datetime import datetime
 
 from .bridge import is_allowed
 from .state import state_lock
-from .adapters.antigravity import session_metadata
+from .adapters.antigravity import list_sessions, session_metadata
 from .transcripts import _read_events
 
 SUBMISSION_TIMEOUT = 12
@@ -226,6 +226,9 @@ def run_sidecar(config_file):
     if not agentapi:
         print('Antigravity 托管 Sidecar 未找到 agentapi。', file=sys.stderr)
         return 1
+    if os.name == 'nt':
+        from .gateway_install import ensure_gateway_running
+        ensure_gateway_running(config_file)
     with _sidecar_parent() as parent_running:
         return _serve_sidecar(config_file, agentapi, parent_running)
 
@@ -268,6 +271,21 @@ def _serve_sidecar(config_file, agentapi, parent_running):
                     persisted['submitted_by_pid'] = os.getpid()
         time.sleep(2)
     return 0
+
+
+def _merge_discovered_sessions(sessions):
+    for session_id, discovered in list_sessions().items():
+        existing = sessions.get(session_id)
+        if existing is None:
+            sessions[session_id] = discovered
+            continue
+        if discovered.get("title"):
+            existing["title"] = discovered["title"]
+        if discovered.get("project") and not existing.get("project"):
+            existing["project"] = discovered["project"]
+        if discovered.get("cwd") and not existing.get("cwd"):
+            existing["cwd"] = discovered["cwd"]
+        existing["updated"] = max(float(existing.get("updated") or 0), float(discovered.get("updated") or 0))
 
 
 class AntigravityBridge:
@@ -381,6 +399,7 @@ class AntigravityBridge:
             bound = data["bindings"].get(chat)
             sessions = data["sessions"]
             if kind == "attach_list":
+                _merge_discovered_sessions(sessions)
                 for session_id, info in sessions.items():
                     info.update(session_metadata(session_id))
                 rows = sorted(sessions.values(), key=lambda row: row["updated"], reverse=True)
@@ -396,6 +415,8 @@ class AntigravityBridge:
                     _, ids, expiry = self.choices.get(chat, (0, [], 0))
                     index = int(target) - 1
                     target = ids[index] if 0 <= index < len(ids) and expiry > time.monotonic() else ""
+                if target and target not in sessions:
+                    _merge_discovered_sessions(sessions)
                 if target not in sessions:
                     return reply("会话未找到。请发「Antigravity会话」刷新列表。")
                 if self.questions and target != bound:
