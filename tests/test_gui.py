@@ -111,8 +111,20 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(saved["channels"]["feishu_app"]["app_id"], "cli_continuation")
         self.assertEqual(saved["bridge"]["max_message_chars"], 1800)
         self.assertTrue(saved["bridge"]["card_actions"])
-        expected_engines = ["antigravity"] if os.name == "nt" else ["codex", "antigravity"]
-        self.assertEqual(status_payload(self.config_file)["continuation"]["selected_engines"], expected_engines)
+        self.assertEqual(status_payload(self.config_file)["continuation"]["selected_engines"], ["codex", "antigravity"])
+
+    def test_gateway_saves_all_three_engines_on_all_platforms(self):
+        save_config_payload(self.config_file, {"channels": {"feishu_app": {
+            "app_id": "cli_notifications", "app_secret": "notification-fixture",
+        }}})
+        gateway_install.save_options(self.config_file, {
+            "enabled": True, "dsh_enabled": True, "codex_enabled": True, "antigravity_enabled": True,
+            "allow_open_ids": ["ou_user"], "card_actions": True,
+        })
+        continuation = status_payload(self.config_file)["continuation"]
+        self.assertEqual(continuation["selected_engines"], ["dsh", "codex", "antigravity"])
+        if os.name == "nt":
+            self.assertIn("'-X' 'utf8'", continuation["gateway_command"])
 
     def test_cannot_enable_gateway_without_a_verified_allowlist(self):
         with self.assertRaisesRegex(ValueError, "白名单"):

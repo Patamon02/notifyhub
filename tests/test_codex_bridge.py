@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from notifyhub import codex_rpc
 from notifyhub.codex_bridge import CodexBridge
 from notifyhub.codex_rpc import CodexRpcError, CodexRpcRejected
 
@@ -153,3 +154,14 @@ class CodexBridgeTests(unittest.TestCase):
         self.bridge.enabled = False
         self.bridge.handle(self.frame('off'))
         self.assertEqual(self.queue_calls(), [])
+
+    def test_windows_rpc_uses_desktop_codex_fallback(self):
+        from unittest.mock import patch
+
+        with patch.object(codex_rpc.os, 'name', 'nt'), \
+                patch.object(codex_rpc.sys, 'platform', 'win32'), \
+                patch.dict(codex_rpc.os.environ, {'NOTIFYHUB_CODEX_BIN': ''}), \
+                patch.object(codex_rpc.shutil, 'which', return_value=None), \
+                patch.object(codex_rpc, '_windows_codex_binary', return_value='C:\\Codex\\codex.exe'):
+            rpc = codex_rpc.CodexRpc()
+            self.assertEqual(rpc.command, ['C:\\Codex\\codex.exe', 'app-server', '--listen', 'stdio://'])

@@ -23,7 +23,7 @@ class GatewayTests(unittest.TestCase):
             with gateway._acquire_instance_lock(settings):
                 pass
 
-    def test_windows_starts_antigravity_without_unix_dsh_adapter(self):
+    def test_windows_gateway_runs_all_selected_engines_with_loopback_dsh(self):
         transport = MagicMock()
         settings = {'enabled': True, 'allow_open_ids': ['owner'], 'antigravity_enabled': True,
                     'dsh_enabled': True, 'codex_enabled': True}
@@ -38,11 +38,63 @@ class GatewayTests(unittest.TestCase):
                 patch('notifyhub.native_transport.NativeTransport', return_value=transport):
             transport.listener._thread.is_alive.return_value = False
             self.assertEqual(gateway.run_gateway('unused'), 1)
-            thread.assert_not_called()
+            thread.assert_called_once()
+            self.assertEqual(thread.call_args.kwargs['args'], (Path(temp) / 'gateway-dsh.json',))
             questions.return_value.open.assert_called_once()
             transport.listener.start.assert_called_once()
-            self.assertFalse(settings['codex_enabled'])
-            self.assertFalse(settings['dsh_enabled'])
+            self.assertTrue(settings['codex_enabled'])
+            self.assertTrue(settings['dsh_enabled'])
+            self.assertTrue(settings['antigravity_enabled'])
+
+    def test_loopback_dsh_connection_authenticates_and_relays_frames(self):
+        with tempfile.TemporaryDirectory() as temp:
+            endpoint = Path(temp) / 'gateway-dsh.json'
+            connection = DshConnection()
+            replies = []
+            connection.transport = SimpleNamespace(enqueue=replies.append)
+            server_thread = threading.Thread(target=connection.serve, args=(endpoint,), daemon=True)
+            server_thread.start()
+            try:
+                deadline = time.monotonic() + 2
+                while not endpoint.exists():
+                    if time.monotonic() >= deadline:
+                        self.fail('gateway endpoint file not created')
+                    time.sleep(.01)
+                info = json.loads(endpoint.read_text(encoding='utf-8'))
+                # Reject an unauthenticated local connection without capturing self.client.
+                with socket.create_connection(('127.0.0.1', info['port']), timeout=2) as rogue:
+                    rogue.sendall(b'0' * 32 + b' invalid\n')
+                    self.assertEqual(rogue.recv(64), b'')
+                self.assertIsNone(connection.client)
+
+                # Reject a client holding a mismatched key.
+                bad_endpoint = Path(temp) / 'bad-dsh.json'
+                bad_endpoint.write_text(json.dumps({'port': info['port'], 'key': 'wrong-key'}), encoding='utf-8')
+                with self.assertRaises(ValueError):
+                    gateway._connect_dsh_endpoint(bad_endpoint)
+
+                # Valid mutual HMAC handshake relays UTF-8 frames both directions.
+                with gateway._connect_dsh_endpoint(endpoint) as client:
+                    for _ in range(100):
+                        if connection.client is not None:
+                            break
+                        time.sleep(.01)
+                    self.assertIsNotNone(connection.client)
+                    frame = {'type': 'message', 'message_id': 'same-request', 'text': '中文续聊'}
+                    connection.emit(frame)
+                    client.settimeout(2)
+                    self.assertEqual(json.loads(client.recv(4096).decode('utf-8')), frame)
+                    client.sendall((json.dumps({'type': 'reply', 'message_id': 'same-request', 'text': '收到'}, ensure_ascii=False) + '\n').encode('utf-8'))
+                    for _ in range(100):
+                        if replies:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(replies[0]['message_id'], 'same-request')
+                    self.assertEqual(replies[0]['text'], '收到')
+            finally:
+                connection.close()
+                server_thread.join(timeout=2)
+                self.assertFalse(endpoint.exists())
 
     @unittest.skipIf(os.name == 'nt', 'Gateway service runs on Unix')
     def test_stale_feishu_connection_exits_for_service_restart(self):

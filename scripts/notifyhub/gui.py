@@ -113,10 +113,9 @@ def status_payload(config_file):
             **native, "legacy": native["configured"] and not native["independent_gateway"],
             "gateway_configured": gateway_install.gateway_path(config_file).exists(),
             "gateway_running": bool(gateway["pid"]), "service_supported": service._is_macos(),
-            "windows_antigravity_only": os.name == "nt",
             "gateway_command": (
                 "& " + " ".join("'" + str(part).replace("'", "''") + "'" for part in (
-                    sys.executable, launcher_path(), "--config", gateway_install.gateway_path(config_file), "gateway"
+                    sys.executable, "-X", "utf8", launcher_path(), "--config", gateway_install.gateway_path(config_file), "gateway"
                 )) if os.name == "nt" else ""
             ),
             "antigravity_prepared": sidecar.is_file(),

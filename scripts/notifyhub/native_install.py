@@ -110,7 +110,7 @@ def install_gateway_adapter(config_file):
         raise ValueError("请先在独立网关设置中选择 dsh 并保存。")
     home = Path(os.environ.get("DSH_HOME", "~/.dsh")).expanduser()
     profile = home / "profiles/desktop/cordis.patch.yml"
-    launcher = [sys.executable, str(launcher_path())]
+    launcher = [sys.executable, *(["-X", "utf8"] if os.name == "nt" else []), str(launcher_path())]
     notify_command = [*launcher, "--config", str(Path(config_file).expanduser().resolve()), "hook", "dsh"]
     adapter_command = [*launcher, "--config", str(target), "bridge", "dsh-adapter"]
     with state_lock(profile):

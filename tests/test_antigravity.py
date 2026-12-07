@@ -31,6 +31,40 @@ class AntigravityTests(unittest.TestCase):
             with antigravity_bridge.ledger() as data:
                 self.assertEqual(data['requests']['phone']['state'], 'submitted')
 
+    def test_resolve_agentapi_unwraps_windows_bat_wrapper(self):
+        with TemporaryDirectory() as temp:
+            ls = Path(temp) / 'language_server.exe'
+            ls.write_bytes(b'MZ')
+            bat = Path(temp) / 'agentapi.bat'
+            bat.write_text(f'@echo off\n"{ls}" agentapi %*\n', encoding='utf-8')
+            with patch.object(antigravity_bridge.os, 'name', 'nt'), \
+                    patch.dict(antigravity_bridge.os.environ, {'NOTIFYHUB_AGENTAPI_BIN': ''}), \
+                    patch.object(antigravity_bridge.shutil, 'which', side_effect=lambda name: str(bat) if name == 'agentapi' else None):
+                self.assertEqual(antigravity_bridge.resolve_agentapi_command(), [str(ls), 'agentapi'])
+
+    def test_managed_sidecar_accepts_command_list(self):
+        from notifyhub import config
+
+        with TemporaryDirectory() as temp, \
+                patch.object(antigravity_bridge, 'ledger_path', return_value=Path(temp) / 'state.json'), \
+                patch.object(antigravity_bridge, '_transcript_path', return_value=Path(temp) / 'transcript.jsonl'), \
+                patch.object(config, 'load_config', return_value={'bridge': {'enabled': True, 'antigravity_enabled': True}}), \
+                patch.object(antigravity_bridge.time, 'sleep'), \
+                patch.object(antigravity_bridge.subprocess, 'run', return_value=SimpleNamespace(
+                    stdout='{"response":"ok"}', returncode=0,
+                )) as run:
+            with antigravity_bridge.ledger() as data:
+                data['requests']['phone'] = {'id': 'phone', 'session': 'original', 'state': 'queued', 'prompt': 'line1\nline2'}
+            parent_events = iter([True, False])
+            self.assertEqual(
+                antigravity_bridge._serve_sidecar('gateway.json', ['language_server.exe', 'agentapi'], lambda: next(parent_events)),
+                0,
+            )
+            self.assertEqual(
+                run.call_args.args[0],
+                ['language_server.exe', 'agentapi', 'send-message', '--title=飞书消息', 'original', 'line1\nline2'],
+            )
+
     def test_continuation_tracks_stop_with_completion_notifications_disabled(self):
         args = SimpleNamespace(source="antigravity", config=None, verbose=False, dry_run=False)
         config = {"antigravity": {"enabled": False, "track_sessions": True}}

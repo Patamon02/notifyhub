@@ -26,8 +26,6 @@ def save_options(config_file, options):
         raise ValueError("请填写核实过的 open_id，多个 ID 用逗号分隔。")
     enabled = options.get("enabled") is True
     engines = {name + "_enabled": options.get(name + "_enabled") is True for name in ENGINES}
-    if os.name == "nt":
-        engines.update(dsh_enabled=False, codex_enabled=False)
     if enabled and (not ids or not any(engines.values())):
         raise ValueError("启用飞书续聊前，请填写白名单并选择至少一个 agent。")
 

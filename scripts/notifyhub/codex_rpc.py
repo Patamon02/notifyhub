@@ -20,6 +20,42 @@ class CodexRpcRejected(CodexRpcError):
     """The server returned an explicit rejection."""
 
 
+def _windows_codex_binary():
+    try:
+        import winreg
+        subkey = r'Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
+        candidates = []
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey) as key:
+            index = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(key, index)
+                except OSError:
+                    break
+                index += 1
+                if not name.startswith('OpenAI.Codex_'):
+                    continue
+                try:
+                    with winreg.OpenKey(key, name) as pkg:
+                        root, _ = winreg.QueryValueEx(pkg, 'PackageRootFolder')
+                    exe = Path(root) / 'app' / 'resources' / 'codex.exe'
+                    if exe.is_file():
+                        candidates.append((name, str(exe)))
+                except OSError:
+                    continue
+        if candidates:
+            candidates.sort(key=lambda item: item[0], reverse=True)
+            return candidates[0][1]
+    except OSError:
+        pass
+    local_app_data = os.environ.get('LOCALAPPDATA')
+    if local_app_data:
+        alias = Path(local_app_data) / 'Microsoft' / 'WindowsApps' / 'codex.exe'
+        if alias.is_file():
+            return str(alias)
+    return None
+
+
 class CodexRpc:
     def __init__(self, command=None, timeout=15):
         self.env = None
@@ -32,6 +68,8 @@ class CodexRpc:
                     self.env = os.environ.copy()
                     self.env['PATH'] = os.pathsep.join((str(path.parent), os.environ.get('PATH', os.defpath)))
                     break
+        elif not command and not binary and os.name == 'nt':
+            binary = _windows_codex_binary()
         if not command and not binary:
             raise CodexRpcError('找不到 Codex CLI，请先安装并登录 Codex。')
         self.command = command or [binary, 'app-server', '--listen', 'stdio://']

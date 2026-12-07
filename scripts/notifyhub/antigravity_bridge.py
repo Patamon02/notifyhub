@@ -169,10 +169,62 @@ def _sidecar_parent():
             api.CloseHandle(handle)
 
 
+def _agentapi_from_bat(bat_path):
+    """Unwrap Antigravity's agentapi.bat so prompts bypass cmd.exe escaping."""
+    try:
+        text = Path(bat_path).read_text(encoding='utf-8', errors='ignore')
+    except OSError:
+        return None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.lower().startswith('@echo') or line.lower().startswith('rem '):
+            continue
+        if 'language_server.exe' in line.lower() and 'agentapi' in line.lower():
+            start = line.find('"')
+            end = line.find('"', start + 1) if start != -1 else -1
+            exe = line[start + 1:end] if end > start else line.split()[0]
+            candidate = Path(os.path.expandvars(exe))
+            if candidate.is_file():
+                return [str(candidate), 'agentapi']
+    return None
+
+
+def resolve_agentapi_command():
+    if os.name != 'nt':
+        return ['agentapi']
+    override = os.environ.get('NOTIFYHUB_AGENTAPI_BIN')
+    if override:
+        candidate = Path(os.path.expandvars(override)).expanduser()
+        if candidate.is_file():
+            return _agentapi_from_bat(candidate) or [str(candidate)]
+        found = shutil.which(override)
+        if found:
+            return _agentapi_from_bat(found) or [found]
+    exe = shutil.which('agentapi.exe')
+    if exe:
+        return [exe]
+    found = shutil.which('agentapi')
+    if found:
+        if found.lower().endswith(('.bat', '.cmd')):
+            unwrapped = _agentapi_from_bat(found)
+            if unwrapped:
+                return unwrapped
+        return [found]
+    default_bat = Path.home() / '.gemini' / 'antigravity' / 'bin' / 'agentapi.bat'
+    if default_bat.is_file():
+        return _agentapi_from_bat(default_bat) or [str(default_bat)]
+    local_app_data = os.environ.get('LOCALAPPDATA')
+    if local_app_data:
+        ls = Path(local_app_data) / 'Programs' / 'antigravity' / 'resources' / 'bin' / 'language_server.exe'
+        if ls.is_file():
+            return [str(ls), 'agentapi']
+    return None
+
+
 def run_sidecar(config_file):
-    agentapi = shutil.which('agentapi.exe') if os.name == 'nt' else 'agentapi'
+    agentapi = resolve_agentapi_command()
     if not agentapi:
-        print('Antigravity 托管 Sidecar 未找到 agentapi.exe。', file=sys.stderr)
+        print('Antigravity 托管 Sidecar 未找到 agentapi。', file=sys.stderr)
         return 1
     with _sidecar_parent() as parent_running:
         return _serve_sidecar(config_file, agentapi, parent_running)
@@ -180,6 +232,7 @@ def run_sidecar(config_file):
 
 def _serve_sidecar(config_file, agentapi, parent_running):
     from .config import load_config
+    command = [str(agentapi)] if isinstance(agentapi, (str, os.PathLike)) else list(agentapi)
     while parent_running():
         # The app owns this process and its injected connection credentials.
         # An orphan from an old app instance must never claim new requests.
@@ -199,8 +252,8 @@ def _serve_sidecar(config_file, agentapi, parent_running):
                 queued["baseline_step"] = max((row.get("step_index", -1) for row in rows if isinstance(row, dict)), default=-1)
         if queued:
             try:
-                result = subprocess.run([agentapi, "send-message", "--title=飞书消息", queued["session"], prompt],
-                                        encoding='utf-8', capture_output=True, timeout=SUBMISSION_TIMEOUT)
+                result = subprocess.run([*command, "send-message", "--title=飞书消息", queued["session"], prompt],
+                                        encoding='utf-8', errors='replace', capture_output=True, timeout=SUBMISSION_TIMEOUT)
                 values = json.loads(result.stdout)
                 status = "submitted" if result.returncode == 0 and values.get("response") else "unknown"
                 error_type = 'agentapi_error' if values.get('error') else ''
